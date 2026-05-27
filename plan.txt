@@ -1,0 +1,625 @@
+```txt
+PROJECT NAME
+FootwearFlow ERP SaaS
+
+PROJECT TYPE
+Multi-tenant wholesale footwear ERP and inventory management SaaS for wholesalersdistributors dealing in
+- shoes
+- slippers
+- sandals
+- raincoats
+- umbrellas
+- footwear accessories
+
+========================================================
+CORE PRODUCT GOAL
+========================================================
+
+Build a scalable SaaS platform that solves
+- footwear inventory management
+- variantsize stock handling
+- wholesale billing
+- supplier purchases
+- customer history
+- payment tracking
+- catalog generation
+- stock analytics
+- accounting support
+
+The platform should be
+- production-grade
+- modular
+- scalable
+- mobile friendly
+- optimized for low-tech operators
+- extremely fast during billing
+
+========================================================
+IMPORTANT BUSINESS DOMAIN RULES
+========================================================
+
+1. Footwear products contain variants
+   - sizes
+   - colors
+   - brands
+   - categories
+
+2. Stock is NOT maintained at product level.
+   Stock is maintained at variant level.
+
+3. Suppliers sell products in
+   - cartons
+   - bundles
+   - predefined assortments
+
+4. Every carton has a predefined size breakdown.
+
+Example
+Carton Type
+Size 6 - 2
+Size 7 - 2
+Size 8 - 3
+Size 9 - 3
+
+Buying 5 cartons automatically updates stock.
+
+5. Billing editsdeletions MUST automatically adjust stock.
+
+6. Average purchase price must update dynamically.
+
+7. Catalog generation must be automatic and scalable.
+
+========================================================
+TECH STACK
+========================================================
+
+FRONTEND
+- React 19
+- TypeScript
+- Vite
+- TailwindCSS
+- shadcnui
+- Zustand
+- TanStack Query
+- React Hook Form
+- Zod
+- React Router DOM
+
+BACKEND
+- Node.js
+- Express.js
+- TypeScript
+
+DATABASE
+- PostgreSQL
+
+ORM
+- Prisma
+
+CACHE  QUEUES
+- Redis
+- BullMQ
+
+FILE STORAGE
+- Cloudinary
+
+PDF  CATALOG
+- Puppeteer
+- HTML templates
+
+OCR
+- Tesseract OR Google Vision API (future)
+
+AUTH
+- JWT
+- Refresh Tokens
+- Role-based permissions
+
+DEPLOYMENT
+- Docker
+- VPS OR AWS later
+
+========================================================
+SYSTEM ARCHITECTURE
+========================================================
+
+Use FEATURE-BASED architecture.
+
+FRONTEND STRUCTURE
+
+src
+ ├── app
+ ├── features
+ │    ├── auth
+ │    ├── dashboard
+ │    ├── inventory
+ │    ├── billing
+ │    ├── customers
+ │    ├── suppliers
+ │    ├── purchases
+ │    ├── catalog
+ │    ├── payments
+ │    ├── reports
+ │    └── settings
+ │
+ ├── shared
+ │    ├── ui
+ │    ├── hooks
+ │    ├── utils
+ │    ├── types
+ │    ├── constants
+ │    └── layouts
+ │
+ ├── services
+ ├── routes
+ └── store
+
+BACKEND STRUCTURE
+
+src
+ ├── modules
+ │    ├── auth
+ │    ├── organizations
+ │    ├── users
+ │    ├── inventory
+ │    ├── billing
+ │    ├── purchases
+ │    ├── suppliers
+ │    ├── customers
+ │    ├── payments
+ │    ├── catalog
+ │    └── reports
+ │
+ ├── prisma
+ ├── middlewares
+ ├── utils
+ ├── queues
+ ├── services
+ └── config
+
+========================================================
+MULTI-TENANT SAAS REQUIREMENT
+========================================================
+
+EVERY TABLE MUST CONTAIN
+- organizationId
+
+Each organization has
+- users
+- inventory
+- suppliers
+- customers
+- bills
+- purchases
+
+Data MUST be isolated between organizations.
+
+========================================================
+PHASE 1 — DATABASE & CORE ARCHITECTURE
+========================================================
+
+GOAL
+Build foundational architecture correctly before UI.
+
+TASKS
+
+1. Setup PostgreSQL + Prisma
+2. Setup Express + TypeScript backend
+3. Setup React frontend
+4. Configure authentication
+5. Configure organization-based multi-tenancy
+6. Create Prisma schema
+7. Setup role-based access
+8. Setup Redis
+9. Setup BullMQ
+10. Setup Cloudinary
+
+========================================================
+CORE DATABASE MODELS
+========================================================
+
+Create models for
+
+1. Organization
+2. User
+3. Customer
+4. Supplier
+5. Product
+6. ProductVariant
+7. PackTemplate
+8. PackBreakdown
+9. Purchase
+10. PurchaseItem
+11. Bill
+12. BillItem
+13. InventoryMovement
+14. PaymentTransaction
+15. CatalogAsset
+16. Settings
+
+========================================================
+IMPORTANT INVENTORY RULE
+========================================================
+
+DO NOT STORE FINAL STOCK DIRECTLY.
+
+Use inventory movement system.
+
+InventoryMovement types
+- PURCHASE
+- SALE
+- RETURN
+- MANUAL_ADD
+- MANUAL_REMOVE
+- BILL_EDIT
+- BILL_DELETE
+- DAMAGE
+
+Current stock =
+SUM(all inventory movements)
+
+========================================================
+PHASE 2 — AUTHENTICATION & ORGANIZATION
+========================================================
+
+FEATURES
+- login
+- signup
+- JWT auth
+- refresh tokens
+- role permissions
+- organization onboarding
+- staff management
+
+ROLES
+- owner
+- manager
+- billing_staff
+- stock_manager
+
+========================================================
+PHASE 3 — PRODUCT & VARIANT SYSTEM
+========================================================
+
+IMPORTANT
+Products must support
+- multiple sizes
+- multiple colors
+- variant-specific pricing
+- variant-specific stock
+
+ProductVariant fields
+- size
+- color
+- SKU
+- barcode (future)
+- sellingPrice
+- avgPurchasePrice
+- currentStock
+
+========================================================
+PHASE 4 — PACK TEMPLATE SYSTEM
+========================================================
+
+Create cartonbundle templates.
+
+Example
+10 Pair Carton
+
+Breakdown
+- size 6 - 2
+- size 7 - 2
+- size 8 - 3
+- size 9 - 3
+
+Purchases should allow
+- selecting pack template
+- selecting carton count
+
+System auto-calculates
+- total stock
+- size-wise additions
+
+========================================================
+PHASE 5 — INVENTORY MANAGEMENT
+========================================================
+
+FEATURES
+- stock overview
+- low stock alerts
+- variant matrix view
+- stock movement history
+- manual stock adjustments
+- stock search
+- filters
+
+IMPORTANT UI
+Compact size matrix.
+
+Example
+
+BLACK
+6 - 10
+7 - 5
+8 - 2
+
+BLUE
+6 - 4
+7 - 1
+
+========================================================
+PHASE 6 — BILLING SYSTEM
+========================================================
+
+CRITICAL MODULE.
+
+GOALS
+- extremely fast billing
+- keyboard friendly
+- simple UI for non-technical users
+
+FEATURES
+- customer selection
+- quick product search
+- size selection popup
+- quantity editing
+- discounts
+- GST
+- invoice numbering
+- PDF export
+- print support
+
+PAYMENT MODES
+- cash
+- UPI
+- bank transfer
+- mixed payment
+
+IMPORTANT
+Bill editsdeletes MUST recalculate inventory.
+
+========================================================
+PHASE 7 — CUSTOMER MANAGEMENT
+========================================================
+
+Each customer profile should contain
+
+1. Bill history
+2. Pending payments
+3. Last sold prices
+
+Example
+Customer
+Nike Slipper X
+Last Sold
+₹145
+
+FEATURES
+- customer ledger
+- payment history
+- outstanding balance
+
+========================================================
+PHASE 8 — SUPPLIER MANAGEMENT
+========================================================
+
+FEATURES
+- supplier profiles
+- purchase history
+- pending payments
+- supplier ledger
+
+PURCHASE FLOW
+1. Select supplier
+2. Select product
+3. Select pack template
+4. Enter carton count
+5. Auto stock update
+
+========================================================
+PHASE 9 — PAYMENT & ACCOUNTING
+========================================================
+
+FEATURES
+- cash flow tracking
+- online payments
+- transaction history
+- customer ledger
+- supplier ledger
+- daily summaries
+
+Transaction types
+- income
+- expense
+- purchase
+- sale
+- refund
+
+========================================================
+PHASE 10 — CATALOG GENERATION SYSTEM
+========================================================
+
+IMPORTANT
+DO NOT generate full catalogs directly from database.
+
+USE PRE-GENERATED PRODUCT CATALOG ASSETS.
+
+========================================================
+CATALOG ARCHITECTURE
+========================================================
+
+STEP 1
+Generate individual product cards automatically.
+
+Each card contains
+- image
+- product name
+- code
+- sizes
+- colors
+- wholesale price
+- branding
+
+Store generated images in Cloudinary.
+
+STEP 2
+Full catalogs combine existing product cards.
+
+This makes generation
+- fast
+- scalable
+- cacheable
+
+========================================================
+CATALOG GENERATION PIPELINE
+========================================================
+
+WHEN
+- product added
+- image changed
+- pricing changed
+- stock updated
+
+THEN
+1. Queue job triggered
+2. Product card generated
+3. Upload to Cloudinary
+4. Save CatalogAsset entry
+
+========================================================
+CATALOG FILTERS
+========================================================
+
+Support
+- brand
+- category
+- gender
+- color
+- size
+- stock availability
+- price range
+- season
+
+========================================================
+CATALOG OUTPUTS
+========================================================
+
+Generate
+- PDF catalog
+- image catalog
+- WhatsApp-ready catalog
+- print-ready catalog
+
+========================================================
+CATALOG TECHNICAL IMPLEMENTATION
+========================================================
+
+Use
+- React-based catalog templates
+- Puppeteer rendering
+- HTML-to-imagePDF generation
+
+DO NOT USE
+- raw canvas-only system
+
+========================================================
+PHASE 11 — REPORTS & ANALYTICS
+========================================================
+
+DASHBOARD METRICS
+- daily sales
+- monthly sales
+- low stock
+- top-selling products
+- top-selling sizes
+- pending payments
+- supplier balances
+- profit analytics
+
+========================================================
+PHASE 12 — OCR PURCHASE BILL IMPORT
+========================================================
+
+INPUT
+- PDF
+- image
+- scanned invoice
+
+SYSTEM SHOULD EXTRACT
+- products
+- quantities
+- sizes
+- prices
+- totals
+
+FLOW
+1. Upload invoice
+2. OCR extraction
+3. Editable preview
+4. Confirm import
+5. Auto stock update
+
+========================================================
+PHASE 13 — FUTURE AI FEATURES
+========================================================
+
+LATER ADD
+- demand prediction
+- restock suggestions
+- smart pricing
+- sales forecasting
+- AI catalog design
+- AI product grouping
+
+========================================================
+UIUX REQUIREMENTS
+========================================================
+
+1. Mobile responsive
+2. Desktop optimized
+3. Fast loading
+4. Minimal clicks
+5. Large touch targets
+6. Keyboard-first billing
+7. Simple for non-technical users
+8. Modern but practical UI
+
+========================================================
+IMPORTANT ENGINEERING RULES
+========================================================
+
+1. Use strict TypeScript everywhere.
+2. Avoid duplicated business logic.
+3. Use services for business logic.
+4. Keep frontend modular.
+5. Use optimistic UI updates where possible.
+6. Validate all backend inputs.
+7. Use transactions for billinginventory operations.
+8. Inventory changes MUST be atomic.
+9. Use queues for heavy jobs.
+10. Use reusable UI components.
+
+========================================================
+IMPORTANT NON-NEGOTIABLE RULES
+========================================================
+
+1. Inventory integrity is highest priority.
+2. Billing speed is highest UX priority.
+3. Catalog generation must be scalable.
+4. Multi-tenant isolation must be strict.
+5. Variant architecture must be clean.
+6. Every inventory change must be traceable.
+7. All editsdeletes must preserve history.
+
+========================================================
+FINAL PRODUCT GOAL
+========================================================
+
+Build a production-grade SaaS ERP platform specifically optimized for
+- footwear wholesalers
+- footwear distributors
+- retail chains
+- inventory-heavy footwear businesses
+
+The platform should eventually be commercially deployable as a SaaS product.
+```

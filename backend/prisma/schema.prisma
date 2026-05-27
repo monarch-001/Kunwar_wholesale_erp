@@ -1,0 +1,429 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  OWNER
+  MANAGER
+  BILLING_STAFF
+  STOCK_MANAGER
+}
+
+enum MovementType {
+  PURCHASE
+  SALE
+  RETURN
+  MANUAL_ADD
+  MANUAL_REMOVE
+  BILL_EDIT
+  BILL_DELETE
+  DAMAGE
+}
+
+enum PaymentStatus {
+  PAID
+  PARTIAL
+  UNPAID
+  OVERPAID
+}
+
+enum PaymentMode {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CHEQUE
+  MIXED
+}
+
+enum TransactionType {
+  SALE
+  PURCHASE
+  INCOME
+  EXPENSE
+  REFUND
+  ADJUSTMENT
+}
+
+enum SettlementMethod {
+  FIFO
+  MANUAL
+}
+
+enum LedgerEntryType {
+  BILL_CREATED
+  PAYMENT_RECEIVED
+  PAYMENT_REFUND
+  PURCHASE_CREATED
+  SUPPLIER_PAYMENT
+  ADJUSTMENT
+}
+
+enum ChargeType {
+  ADDITION
+  DEDUCTION
+  TAX
+  DISCOUNT
+}
+
+enum PackageType {
+  PURCHASE
+  SALES
+}
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  address   String?
+  phone     String?
+  email     String?
+  gstNumber String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users               User[]
+  customers           Customer[]
+  suppliers           Supplier[]
+  products            Product[]
+  purchases           Purchase[]
+  bills               Bill[]
+  payments            Payment[]
+  movements           InventoryMovement[]
+  packageTemplates    PackageTemplate[]
+  paymentTransactions PaymentTransaction[]
+}
+
+model User {
+  id             String       @id @default(uuid())
+  email          String       @unique
+  password       String
+  name           String
+  role           UserRole     @default(BILLING_STAFF)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  bills     Bill[]
+  purchases Purchase[]
+}
+
+model Customer {
+  id                 String       @id @default(uuid())
+  name               String
+  phone              String?
+  email              String?
+  address            String?
+  organizationId     String
+  organization       Organization @relation(fields: [organizationId], references: [id])
+  outstandingBalance Decimal      @default(0) @db.Decimal(10, 2)
+  advanceBalance     Decimal      @default(0) @db.Decimal(10, 2)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  bills         Bill[]
+  payments      Payment[]
+  ledgerEntries LedgerEntry[]
+  transactions  PaymentTransaction[]
+
+  @@index([name])
+  @@index([organizationId])
+}
+
+model Supplier {
+  id                 String       @id @default(uuid())
+  name               String
+  contactPerson      String?
+  phone              String?
+  email              String?
+  address            String?
+  organizationId     String
+  organization       Organization @relation(fields: [organizationId], references: [id])
+  outstandingBalance Decimal      @default(0) @db.Decimal(10, 2)
+  advanceBalance     Decimal      @default(0) @db.Decimal(10, 2)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  purchases     Purchase[]
+  products      Product[]
+  payments      Payment[]
+  ledgerEntries LedgerEntry[]
+  transactions  PaymentTransaction[]
+
+  @@index([name])
+  @@index([organizationId])
+}
+
+model Product {
+  id             String       @id @default(uuid())
+  name           String
+  code           String?
+  description    String?
+  brand          String?
+  category       String?
+  subcategory    String?
+  gender         String? // Men, Women, Kids, Unisex
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  supplierId     String?
+  supplier       Supplier?    @relation(fields: [supplierId], references: [id])
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  variants      ProductVariant[]
+  catalogAssets CatalogAsset[]
+
+  @@index([name])
+  @@index([code])
+  @@index([brand])
+  @@index([category])
+  @@index([organizationId])
+  @@index([gender])
+}
+
+model ProductVariant {
+  id               String  @id @default(uuid())
+  productId        String
+  product          Product @relation(fields: [productId], references: [id])
+  size             String
+  color            String?
+  sku              String? @unique
+  barcode          String? @unique
+  mrp              Decimal? @db.Decimal(10, 2)
+  sellingPrice     Decimal @db.Decimal(10, 2)
+  avgPurchasePrice Decimal @default(0) @db.Decimal(10, 2)
+  currentStock     Int     @default(0) // Although we use movements, keeping a cached sum is helpful for performance
+
+  movements     InventoryMovement[]
+  purchaseItems PurchaseItem[]
+  billItems     BillItem[]
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+}
+
+model PackageTemplate {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  name           String
+  packageType    PackageType
+  description    String?
+  totalPairs     Int
+  tags           String? // Comma-separated or JSON
+  version        Int          @default(1)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  breakdowns PackageBreakdown[]
+}
+
+model PackageBreakdown {
+  id                String          @id @default(uuid())
+  packageTemplateId String
+  template          PackageTemplate @relation(fields: [packageTemplateId], references: [id])
+  size              String
+  quantity          Int
+}
+
+model Purchase {
+  id             String        @id @default(uuid())
+  supplierId     String
+  supplier       Supplier      @relation(fields: [supplierId], references: [id])
+  userId         String
+  user           User          @relation(fields: [userId], references: [id])
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  totalAmount    Decimal       @db.Decimal(10, 2)
+  paidAmount     Decimal       @default(0) @db.Decimal(10, 2)
+  pendingAmount  Decimal       @db.Decimal(10, 2)
+  status         PaymentStatus @default(UNPAID)
+  invoiceNumber  String?
+  purchaseDate   DateTime      @default(now())
+  dueDate        DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deletedAt      DateTime?
+  deletedBy      String?
+
+  items         PurchaseItem[]
+  allocations   PaymentAllocation[]
+  ledgerEntries LedgerEntry[]
+  transactions  PaymentTransaction[]
+}
+
+model PurchaseItem {
+  id            String         @id @default(uuid())
+  purchaseId    String
+  purchase      Purchase       @relation(fields: [purchaseId], references: [id])
+  variantId     String
+  variant       ProductVariant @relation(fields: [variantId], references: [id])
+  quantity      Int
+  purchasePrice Decimal        @db.Decimal(10, 2)
+}
+
+model Bill {
+  id             String        @id @default(uuid())
+  customerId     String?
+  customer       Customer?     @relation(fields: [customerId], references: [id])
+  userId         String
+  user           User          @relation(fields: [userId], references: [id])
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  totalAmount    Decimal       @db.Decimal(10, 2)
+  paidAmount     Decimal       @default(0) @db.Decimal(10, 2)
+  pendingAmount  Decimal       @db.Decimal(10, 2)
+  status         PaymentStatus @default(UNPAID)
+  discount       Decimal       @default(0) @db.Decimal(10, 2)
+  tax            Decimal       @default(0) @db.Decimal(10, 2)
+  billNumber     String        @unique
+  billDate       DateTime      @default(now())
+  dueDate        DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deletedAt      DateTime?
+  deletedBy      String?
+
+  items         BillItem[]
+  charges       BillCharge[]
+  allocations   PaymentAllocation[]
+  ledgerEntries LedgerEntry[]
+  transactions  PaymentTransaction[]
+
+  @@index([organizationId])
+  @@index([createdAt])
+  @@index([billNumber])
+}
+
+model BillItem {
+  id           String         @id @default(uuid())
+  billId       String
+  bill         Bill           @relation(fields: [billId], references: [id])
+  variantId    String
+  variant      ProductVariant @relation(fields: [variantId], references: [id])
+  quantity     Int
+  sellingPrice Decimal        @db.Decimal(10, 2)
+}
+
+model BillCharge {
+  id             String     @id @default(uuid())
+  organizationId String
+  billId         String
+  bill           Bill       @relation(fields: [billId], references: [id])
+  label          String
+  amount         Decimal    @db.Decimal(10, 2)
+  chargeType     ChargeType
+}
+
+model Payment {
+  id               String           @id @default(uuid())
+  organizationId   String
+  organization     Organization     @relation(fields: [organizationId], references: [id])
+  customerId       String?
+  customer         Customer?        @relation(fields: [customerId], references: [id])
+  supplierId       String?
+  supplier         Supplier?        @relation(fields: [supplierId], references: [id])
+  amount           Decimal          @db.Decimal(10, 2)
+  paymentMode      PaymentMode
+  paymentDate      DateTime         @default(now())
+  notes            String?
+  settlementMethod SettlementMethod @default(FIFO)
+  createdBy        String
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  deletedAt        DateTime?
+  deletedBy        String?
+
+  allocations   PaymentAllocation[]
+  ledgerEntries LedgerEntry[]
+}
+
+model PaymentAllocation {
+  id              String    @id @default(uuid())
+  organizationId  String
+  paymentId       String
+  payment         Payment   @relation(fields: [paymentId], references: [id])
+  billId          String?
+  bill            Bill?     @relation(fields: [billId], references: [id])
+  purchaseId      String?
+  purchase        Purchase? @relation(fields: [purchaseId], references: [id])
+  allocatedAmount Decimal   @db.Decimal(10, 2)
+}
+
+model LedgerEntry {
+  id             String          @id @default(uuid())
+  organizationId String
+  customerId     String?
+  customer       Customer?       @relation(fields: [customerId], references: [id])
+  supplierId     String?
+  supplier       Supplier?       @relation(fields: [supplierId], references: [id])
+  billId         String?
+  bill           Bill?           @relation(fields: [billId], references: [id])
+  purchaseId     String?
+  purchase       Purchase?       @relation(fields: [purchaseId], references: [id])
+  paymentId      String?
+  payment        Payment?        @relation(fields: [paymentId], references: [id])
+  entryType      LedgerEntryType
+  amount         Decimal         @db.Decimal(10, 2) // Positive for debits, negative for credits
+  runningBalance Decimal         @db.Decimal(10, 2)
+  notes          String?
+  createdAt      DateTime        @default(now())
+  deletedAt      DateTime?
+  deletedBy      String?
+}
+
+model InventoryMovement {
+  id             String         @id @default(uuid())
+  variantId      String
+  variant        ProductVariant @relation(fields: [variantId], references: [id])
+  type           MovementType
+  quantity       Int // Positive for add, negative for remove
+  referenceId    String? // ID of Bill, Purchase, etc.
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime       @default(now())
+}
+
+model PaymentTransaction {
+  id             String          @id @default(uuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  type           TransactionType
+  amount         Decimal         @db.Decimal(10, 2)
+  mode           PaymentMode
+  referenceId    String? // ID of generic reference if needed
+
+  billId     String?
+  bill       Bill?     @relation(fields: [billId], references: [id])
+  purchaseId String?
+  purchase   Purchase? @relation(fields: [purchaseId], references: [id])
+
+  customerId      String?
+  customer        Customer? @relation(fields: [customerId], references: [id])
+  supplierId      String?
+  supplier        Supplier? @relation(fields: [supplierId], references: [id])
+  description     String?
+  transactionDate DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+}
+
+model CatalogAsset {
+  id        String   @id @default(uuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  assetUrl  String
+  assetType String // CARD, FULL_PAGE, etc.
+  createdAt DateTime @default(now())
+}
+
+model Settings {
+  id             String   @id @default(uuid())
+  organizationId String   @unique
+  config         Json
+  updatedAt      DateTime @updatedAt
+}
